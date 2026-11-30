@@ -1,5 +1,5 @@
 # Multi-stage build for both frontend and backend
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -25,7 +25,7 @@ RUN yarn build
 
 # Production stage - pure Node.js
 #FROM node:20-alpine
-FROM gcr.io/distroless/nodejs20-debian12
+FROM gcr.io/distroless/nodejs24-debian13
 
 WORKDIR /app
 

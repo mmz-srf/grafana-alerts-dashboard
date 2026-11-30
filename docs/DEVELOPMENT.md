@@ -43,11 +43,17 @@
    PORT=3001
    CORS_ORIGIN=http://localhost:5173
    POLL_INTERVAL=30000
+   # Optional login, see docs/AUTHENTICATION.md
+   # AUTH_ENABLED=true
+   # AUTH_SESSION_SECRET=<openssl rand -base64 48>
+   # AUTH_USERS='[{"username":"dev","passwordHash":"<npm run -s hash-password --workspace=backend>"}]'
    ```
 
 4. **Configure Frontend Environment (Optional)**
    
-   Create `frontend/.env` if you need to customize the backend URL:
+   Create `frontend/.env` if your backend doesn't run on http://localhost:3001.
+   The Vite dev server proxies both `/api` and `/socket.io` to this URL, so the
+   browser only ever talks to http://localhost:5173 (needed for the login cookie):
    ```bash
    cd frontend
    cp .env.example .env

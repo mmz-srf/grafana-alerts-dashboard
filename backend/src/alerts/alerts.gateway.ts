@@ -11,6 +11,7 @@ import { Server, Socket } from 'socket.io';
 import { DisplayAlert } from './grafana.service';
 import { AlertsService } from './alerts.service';
 import { getDefaultSettings } from '../config/default-settings';
+import { SessionService } from '../auth/session.service';
 
 @WebSocketGateway({
   cors: {
@@ -28,9 +29,20 @@ export class AlertsGateway
   constructor(
     @Inject(forwardRef(() => AlertsService))
     private alertsService: AlertsService,
+    private readonly sessions: SessionService,
   ) {}
 
-  afterInit() {
+  afterInit(server: Server) {
+    // Authenticate once per connection, at the handshake. The browser sends the
+    // session cookie with the handshake because the socket is same-origin.
+    // A rejected client receives `connect_error` with message 'unauthorized'.
+    server.use((socket, next) => {
+      if (!this.sessions.enabled) return next();
+      const user = this.sessions.resolve(socket.handshake.headers.cookie);
+      if (!user) return next(new Error('unauthorized'));
+      socket.data.user = user;
+      next();
+    });
     this.logger.log('WebSocket Gateway initialized');
   }
 
