@@ -2,7 +2,7 @@ import { createApp } from 'vue'
 import PrimeVue from 'primevue/config'
 import Aura from '@primevue/themes/aura'
 import { definePreset } from '@primevue/themes'
-import App from './App.vue'
+import AuthGate from './AuthGate.vue'
 
 // Tailwind CSS + Grafana design tokens
 import './index.css'
@@ -76,7 +76,8 @@ const GrafanaPreset = definePreset(Aura, {
   }
 })
 
-const app = createApp(App)
+// AuthGate shows the login page or the dashboard (App.vue) depending on the session.
+const app = createApp(AuthGate)
 
 app.use(PrimeVue, {
   theme: {

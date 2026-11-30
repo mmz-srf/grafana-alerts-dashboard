@@ -185,6 +185,7 @@ import { io, Socket } from 'socket.io-client'
 import type { GrafanaAlert } from './composables/useAlert'
 import { getFallbackDefaults, type AppSettings } from './config/settings'
 import { useFullscreenDetection } from './composables/useFullscreenDetection'
+import { auth, refreshSession } from './auth'
 
 // Cookie utility functions
 const setCookie = (name: string, value: string, days: number = 365) => {
@@ -450,11 +451,21 @@ onMounted(() => {
     notificationAudio.value.volume = notificationVolume.value
   }
 
-  // In production (Docker), backend is on same host via nginx proxy
-  // In development, use VITE_BACKEND_URL or localhost:3001
-  const backendUrl = import.meta.env.PROD ? '' : (import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001')
+  // Always same-origin: in production the backend serves this page, in dev
+  // Vite proxies /socket.io to the backend (see vite.config.ts). Same-origin
+  // is what lets the browser send the session cookie with the handshake.
+  socket = io()
 
-  socket = io(backendUrl)
+  // The backend rejects the handshake when the session is missing, expired or
+  // revoked. Re-check the session: if it's gone, AuthGate swaps this component
+  // for the login page; otherwise retry (middleware rejections don't auto-reconnect).
+  socket.on('connect_error', async (err) => {
+    if (err.message !== 'unauthorized') return
+    await refreshSession()
+    if (auth.status === 'authenticated') {
+      setTimeout(() => socket?.connect(), 5000)
+    }
+  })
 
   socket.on('connect', () => {
     connectionStatus.value = { connected: true, text: 'Connected' }

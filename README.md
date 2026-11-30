@@ -36,6 +36,7 @@ More screenshots in [docs/README.md](./docs/README.md)
 - **Multiple Grafana Instances**: Monitor alerts from multiple Grafana instances simultaneously
 - **Auto-refresh**: Automatic polling of Grafana API every 30 seconds
 - **Responsive Design**: Works on both large displays and regular screens
+- **Optional Login**: A few users from a secret, sessions survive restarts, ready for Entra ID — see [docs/AUTHENTICATION.md](./docs/AUTHENTICATION.md)
 
 ## Docker Deployment
 
@@ -72,12 +73,14 @@ The application uses **distroless images** for minimal attack surface and smalle
    
    > **Note**: Each alert will display a badge indicating which instance it belongs to (except for instances named "default").
 
-4. **Build and run**:
+4. **Optional: enable login** — set `AUTH_ENABLED=true`, `AUTH_SESSION_SECRET` and `AUTH_USERS` in `.env`, see [docs/AUTHENTICATION.md](./docs/AUTHENTICATION.md).
+
+5. **Build and run**:
    ```bash
    docker compose up -d
    ```
 
-5. **Access the dashboard**:
+6. **Access the dashboard**:
    - Frontend: http://localhost:9999
 
 ## Tech Stack

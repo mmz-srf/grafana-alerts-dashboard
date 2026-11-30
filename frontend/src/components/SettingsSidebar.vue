@@ -200,6 +200,20 @@
         </div>
       </section>
 
+      <section v-if="auth.enabled && auth.user" class="drawer-group">
+        <h3 class="group-title">Account</h3>
+        <div class="account-row">
+          <div class="field-text">
+            <span class="field-label">{{ auth.user.name }}</span>
+            <span class="field-description">Signed in on this browser</span>
+          </div>
+          <button type="button" class="gf-btn" @click="logout">
+            <i class="pi pi-sign-out"></i>
+            <span>Sign out</span>
+          </button>
+        </div>
+      </section>
+
       <a
         href="https://github.com/mms-gianni/grafana-alerts-dashboard"
         target="_blank"
@@ -219,6 +233,7 @@ import Drawer from 'primevue/drawer'
 import MultiSelect from 'primevue/multiselect'
 import ToggleSwitch from 'primevue/toggleswitch'
 import Select from 'primevue/select'
+import { auth, logout } from '../auth'
 
 interface Props {
   visible: boolean
@@ -469,6 +484,17 @@ const handleSoundChange = (newSound: string) => {
   width: 100%;
   accent-color: var(--gf-primary);
   cursor: pointer;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.account-row .gf-btn {
+  flex-shrink: 0;
 }
 
 .github-link {

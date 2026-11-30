@@ -68,11 +68,19 @@ env:
   NODE_ENV: production
   PORT: "3001"
   CORS_ORIGIN: "*"
+  # Login (see docs/AUTHENTICATION.md). When "true", AUTH_SESSION_SECRET and
+  # AUTH_USERS must be present in the secret below, otherwise the pod won't start.
+  AUTH_ENABLED: "false"
+  # AUTH_SESSION_TTL_DAYS: "30"   # sliding: renewed while the dashboard is open
+  # AUTH_COOKIE_SECURE: "auto"    # auto | true | false
 
 secrets:
   create: false
   name: ""
   GRAFANA_INSTANCES: '[]'  # JSON string of Grafana instances
+  # Only needed with env.AUTH_ENABLED="true":
+  AUTH_SESSION_SECRET: ""  # >= 32 chars, keep stable (openssl rand -base64 48)
+  AUTH_USERS: ""           # '[{"username":"ops","passwordHash":"scrypt:...","name":"Ops"}]'
 
 # Probes configuration
 livenessProbe:

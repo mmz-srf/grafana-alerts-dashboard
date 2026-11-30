@@ -1,7 +1,11 @@
 import { Controller, Get, Res, Req, Next } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
 import { join } from 'path';
+import { Public } from './auth/auth.guard';
 
+// Health check and the SPA shell (incl. the login page) must be reachable
+// without a session; API routes are protected by the global AuthGuard.
+@Public()
 @Controller()
 export class AppController {
   @Get('health')
