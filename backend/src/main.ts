@@ -2,8 +2,8 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { join } from 'path';
-import { configureApp } from './app-setup';
+import { configureApp, configureStaticAssets } from './app-setup';
+import { PUBLIC_PATH } from './config/public-path';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -12,12 +12,11 @@ async function bootstrap() {
   configureApp(app);
 
   // Serve static frontend files in production
-  const publicPath = join(__dirname, '..', 'public');
-  app.useStaticAssets(publicPath);
+  configureStaticAssets(app, PUBLIC_PATH);
 
   const port = configService.get('PORT', 3001);
   await app.listen(port);
   console.log(`🚀 Application running on http://localhost:${port}`);
-  console.log(`📁 Serving static files from: ${publicPath}`);
+  console.log(`📁 Serving static files from: ${PUBLIC_PATH}`);
 }
 bootstrap();
