@@ -32,7 +32,7 @@
 
         <div
           :class="['live-indicator', connectionStatus.connected ? 'is-live' : 'is-offline']"
-          :title="connectionStatus.text"
+          :title="connectionIssue ?? connectionStatus.text"
         >
           <span class="live-dot"></span>
           <span class="live-text">{{ connectionStatus.connected ? 'Live' : connectionStatus.text }}</span>
@@ -140,7 +140,8 @@
 
       <div
         v-else-if="viewMode === 'compact'"
-        :class="['gf-panel', 'alert-table', { 'no-actions': isWallDisplayMode }]"
+        :class="['gf-panel', 'alert-table', 'type-scale', { 'no-actions': isWallDisplayMode }]"
+        :style="{ '--fs': fontSize }"
       >
         <div class="table-head" role="row">
           <div class="head-name">Alert rule</div>
@@ -154,19 +155,17 @@
           v-for="alert in sortedAlerts"
           :key="`${alert.instanceName || 'default'}-${alert.id}`"
           :alert="alert"
-          :fontSize="fontSize"
           :showNormalSubalerts="showNormalSubalerts"
           :isNew="highlightDuration > 0 && newAlertIds.has(alert.id)"
           :isWallDisplayMode="isWallDisplayMode"
         />
       </div>
 
-      <div v-else class="alerts-grid">
+      <div v-else class="alerts-grid type-scale" :style="{ '--fs': fontSize }">
         <AlertCard
           v-for="alert in sortedAlerts"
           :key="`${alert.instanceName || 'default'}-${alert.id}`"
           :alert="alert"
-          :fontSize="fontSize"
           :showNormalSubalerts="showNormalSubalerts"
           :isWallDisplayMode="isWallDisplayMode"
           :isNew="highlightDuration > 0 && newAlertIds.has(alert.id)"
@@ -183,7 +182,7 @@ import AlertRow from './components/AlertRow.vue'
 import SettingsSidebar from './components/SettingsSidebar.vue'
 import { io, Socket } from 'socket.io-client'
 import type { GrafanaAlert } from './composables/useAlert'
-import { getFallbackDefaults, type AppSettings } from './config/settings'
+import { getFallbackDefaults, normalizeFontSize, type AppSettings } from './config/settings'
 import { useFullscreenDetection } from './composables/useFullscreenDetection'
 import { auth, refreshSession } from './auth'
 
@@ -214,13 +213,14 @@ const loadSettings = (defaults: AppSettings = getFallbackDefaults()) => {
     if (saved) {
       const cookieSettings = JSON.parse(decodeURIComponent(saved))
       // Cookie always takes precedence over defaults
-      return { ...defaults, ...cookieSettings }
+      const merged = { ...defaults, ...cookieSettings }
+      return { ...merged, fontSize: normalizeFontSize(merged.fontSize) }
     }
   } catch (e) {
     console.error('Failed to load settings from cookie:', e)
   }
   // Return backend defaults (or fallback if backend not available yet)
-  return defaults
+  return { ...defaults, fontSize: normalizeFontSize(defaults.fontSize) }
 }
 
 const applySettings = (settings: AppSettings) => {
@@ -228,7 +228,7 @@ const applySettings = (settings: AppSettings) => {
   selectedStates.value = settings.selectedStates
   selectedInstances.value = settings.selectedInstances
   selectedLabels.value = settings.selectedLabels
-  fontSize.value = settings.fontSize
+  fontSize.value = normalizeFontSize(settings.fontSize)
   theme.value = settings.theme
   showNormalSubalerts.value = settings.showNormalSubalerts
   highlightDuration.value = settings.highlightDuration
@@ -262,6 +262,8 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const lastUpdate = ref('—')
 const connectionStatus = ref({ connected: false, text: 'Connecting…' })
+// Set while the server keeps rejecting the websocket although the session is valid
+const connectionIssue = ref<string | null>(null)
 const viewMode = ref<'compact' | 'grid'>(savedSettings.viewMode)
 const selectedStates = ref<string[]>(savedSettings.selectedStates)
 const selectedInstances = ref<string[]>(savedSettings.selectedInstances)
@@ -300,6 +302,53 @@ watchEffect(() => {
 })
 
 let socket: Socket | null = null
+
+// ---------- Reconnecting after the server ended / rejected the socket ----------
+const RECONNECT_MIN_INTERVAL_MS = 5000
+const RECONNECT_MAX_BACKOFF_MS = 60000
+const REJECTED_MESSAGE = 'Real-time connection rejected by server — check proxy/Origin settings'
+
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined
+let lastConnectAttemptAt = 0
+let rejectedBackoffMs = RECONNECT_MIN_INTERVAL_MS
+let recovering = false
+let unmounted = false
+
+/**
+ * The server closed the socket (logout, expiry) or refused the handshake.
+ * socket.io does not retry on its own in those cases. Re-check the session:
+ * if it's gone, AuthGate shows the login page and unmounting this component
+ * closes the socket; if it's still valid, reconnect at most once per
+ * RECONNECT_MIN_INTERVAL_MS (and with growing back-off while the server keeps
+ * rejecting a valid session, which points at a proxy/Origin misconfiguration).
+ */
+const recoverConnection = async (rejected = false) => {
+  if (recovering || unmounted) return
+  recovering = true
+  try {
+    await refreshSession()
+    if (unmounted || auth.status !== 'authenticated') return
+
+    let wait = Math.max(0, lastConnectAttemptAt + RECONNECT_MIN_INTERVAL_MS - Date.now())
+    if (rejected) {
+      connectionIssue.value = REJECTED_MESSAGE
+      connectionStatus.value = { connected: false, text: 'Connection rejected' }
+      loading.value = false
+      if (alerts.value.length === 0) error.value = REJECTED_MESSAGE
+      wait = Math.max(wait, rejectedBackoffMs)
+      rejectedBackoffMs = Math.min(rejectedBackoffMs * 2, RECONNECT_MAX_BACKOFF_MS)
+    }
+
+    clearTimeout(reconnectTimer)
+    reconnectTimer = setTimeout(() => {
+      if (unmounted || !socket || socket.connected) return
+      lastConnectAttemptAt = Date.now()
+      socket.connect()
+    }, wait)
+  } finally {
+    recovering = false
+  }
+}
 
 const refreshAlerts = () => {
   if (socket && connectionStatus.value.connected) {
@@ -401,7 +450,7 @@ const statPanels = computed(() => [
 
 const overallStatus = computed(() => {
   if (!connectionStatus.value.connected && !loading.value) {
-    return { tone: 'offline', icon: 'pi pi-wifi', text: 'Disconnected' }
+    return { tone: 'offline', icon: 'pi pi-wifi', text: connectionIssue.value ? 'Connection rejected' : 'Disconnected' }
   }
   if (alertingCount.value > 0) {
     return {
@@ -456,25 +505,32 @@ onMounted(() => {
   // is what lets the browser send the session cookie with the handshake.
   socket = io()
 
-  // The backend rejects the handshake when the session is missing, expired or
-  // revoked. Re-check the session: if it's gone, AuthGate swaps this component
-  // for the login page; otherwise retry (middleware rejections don't auto-reconnect).
-  socket.on('connect_error', async (err) => {
+  // The backend ends the socket on logout/expiry ('sessionEnded', then a server
+  // side disconnect) and rejects handshakes without a valid session
+  // ('unauthorized'). socket.io doesn't auto-reconnect after either, so
+  // re-check the session: if it's gone, AuthGate swaps this component for the
+  // login page (onUnmounted closes the socket); otherwise reconnect, rate limited.
+  socket.on('sessionEnded', () => {
+    connectionStatus.value = { connected: false, text: 'Session ended' }
+    void recoverConnection()
+  })
+
+  socket.on('connect_error', (err) => {
     if (err.message !== 'unauthorized') return
-    await refreshSession()
-    if (auth.status === 'authenticated') {
-      setTimeout(() => socket?.connect(), 5000)
-    }
+    void recoverConnection(true)
   })
 
   socket.on('connect', () => {
     connectionStatus.value = { connected: true, text: 'Connected' }
+    connectionIssue.value = null
+    rejectedBackoffMs = RECONNECT_MIN_INTERVAL_MS
     loading.value = false
     error.value = null
   })
 
-  socket.on('disconnect', () => {
+  socket.on('disconnect', (reason) => {
     connectionStatus.value = { connected: false, text: 'Disconnected' }
+    if (reason === 'io server disconnect') void recoverConnection()
   })
 
   socket.on('defaultSettings', (settings: AppSettings) => {
@@ -539,8 +595,12 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  unmounted = true
+  clearTimeout(reconnectTimer)
   if (socket) {
+    socket.removeAllListeners()
     socket.disconnect()
+    socket = null
   }
 })
 </script>
@@ -885,12 +945,13 @@ onUnmounted(() => {
 /* ---------- Compact table ---------- */
 .alert-table {
   /* Proportional columns so the alert name keeps most of the width at any size */
-  --cols: minmax(0, 2.2fr) minmax(0, 1fr) 110px minmax(0, 1.4fr) 140px 44px;
+  /* (totals / state widths follow the text size, see .type-scale) */
+  --cols: minmax(0, 2.2fr) minmax(0, 1fr) var(--col-totals) minmax(0, 1.4fr) var(--col-state) 44px;
   overflow: hidden;
 }
 
 .alert-table.no-actions {
-  --cols: minmax(0, 2.2fr) minmax(0, 1fr) 110px minmax(0, 1.4fr) 140px;
+  --cols: minmax(0, 2.2fr) minmax(0, 1fr) var(--col-totals) minmax(0, 1.4fr) var(--col-state);
 }
 
 .table-head {
@@ -899,7 +960,7 @@ onUnmounted(() => {
   gap: 1rem;
   align-items: center;
   padding: 0.5rem 1rem 0.5rem calc(1rem + 3px);
-  font-size: 13px;
+  font-size: var(--fs-head, 13px);
   font-weight: 500;
   color: var(--gf-primary-text);
   border-bottom: 1px solid var(--gf-border-weak);
@@ -933,11 +994,11 @@ onUnmounted(() => {
 @media (max-width: 1024px) {
   .alert-table,
   .alert-table.no-actions {
-    --cols: minmax(0, 1fr) 100px 150px 44px;
+    --cols: minmax(0, 1fr) var(--col-totals) var(--col-state) 44px;
   }
 
   .alert-table.no-actions {
-    --cols: minmax(0, 1fr) 100px 150px;
+    --cols: minmax(0, 1fr) var(--col-totals) var(--col-state);
   }
 
   .head-group,

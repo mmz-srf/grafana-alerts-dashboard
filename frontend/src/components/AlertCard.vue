@@ -9,7 +9,7 @@
   >
     <div class="card-header">
       <i :class="['state-icon', getStateIcon(alert.state)]"></i>
-      <span class="card-title" :title="alert.name" :style="{ fontSize: `${fontSize * 0.5}rem` }">
+      <span class="card-title" :title="alert.name">
         {{ alert.name }}
       </span>
       <span v-if="alert.instanceName && alert.instanceName !== 'default'" class="gf-instance">
@@ -38,7 +38,7 @@
         <span class="card-since">since {{ formatDate(alert.newStateDate) }}</span>
       </div>
 
-      <div class="card-value" :style="{ fontSize: `${fontSize * 1.1}rem` }">
+      <div class="card-value">
         {{ getDuration(alert.newStateDate) }}
       </div>
 
@@ -102,14 +102,12 @@ import { useAlert, type GrafanaAlert } from '../composables/useAlert'
 
 interface Props {
   alert: GrafanaAlert
-  fontSize?: number
   showNormalSubalerts?: boolean
   isNew?: boolean
   isWallDisplayMode?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  fontSize: 2,
   showNormalSubalerts: false,
   isNew: false,
   isWallDisplayMode: false
@@ -191,12 +189,17 @@ const toggleExpanded = () => {
 .card-title {
   flex: 1;
   min-width: 0;
+  font-size: var(--fs-card-title, 1rem);
   font-weight: 500;
   line-height: 1.25;
   color: var(--gf-text);
+  /* Wrap onto a second line before cutting off */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .card-link {
@@ -233,7 +236,7 @@ const toggleExpanded = () => {
   justify-content: space-between;
   align-items: baseline;
   gap: 0.75rem;
-  font-size: 12px;
+  font-size: var(--fs-card-sub, 12px);
 }
 
 .state-text {
@@ -243,7 +246,7 @@ const toggleExpanded = () => {
 }
 
 .state-text .pi {
-  font-size: 10px;
+  font-size: calc(10em / 12);
 }
 
 .card-since {
@@ -254,6 +257,7 @@ const toggleExpanded = () => {
 }
 
 .card-value {
+  font-size: var(--fs-card-value, 2.2rem);
   font-weight: 500;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -265,7 +269,7 @@ const toggleExpanded = () => {
   justify-content: space-between;
   align-items: center;
   gap: 0.75rem;
-  font-size: 13px;
+  font-size: var(--fs-card-meta, 13px);
   color: var(--gf-text-secondary);
 }
 
@@ -280,7 +284,7 @@ const toggleExpanded = () => {
 }
 
 .card-group .pi {
-  font-size: 11px;
+  font-size: calc(11em / 13);
 }
 
 .card-totals {
@@ -292,7 +296,8 @@ const toggleExpanded = () => {
 .card-labels {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: calc(4em / 12);
+  font-size: var(--fs-card-label, 12px);
 }
 
 /* ---- Expand ---- */

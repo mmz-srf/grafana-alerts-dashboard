@@ -25,17 +25,33 @@
           />
         </label>
 
-        <label class="login-field">
-          <span class="login-label">Password</span>
-          <input
-            v-model="password"
-            class="login-input"
-            type="password"
-            name="password"
-            autocomplete="current-password"
-            required
-          />
-        </label>
+        <div class="login-field">
+          <label class="login-label" for="login-password">Password</label>
+          <div class="login-input-wrap">
+            <input
+              id="login-password"
+              v-model="password"
+              class="login-input login-input--has-action"
+              :type="showPassword ? 'text' : 'password'"
+              name="password"
+              autocomplete="current-password"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+              required
+            />
+            <button
+              type="button"
+              class="login-reveal"
+              aria-label="Show password"
+              :aria-pressed="showPassword"
+              @mousedown.prevent
+              @click="showPassword = !showPassword"
+            >
+              <i :class="showPassword ? 'pi pi-eye-slash' : 'pi pi-eye'" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
 
         <p v-if="errorMessage" class="login-error" role="alert">
           <i class="pi pi-exclamation-triangle"></i>
@@ -70,6 +86,7 @@ import { auth, login } from '../auth'
 
 const username = ref('')
 const password = ref('')
+const showPassword = ref(false)
 const submitting = ref(false)
 const errorMessage = ref<string | null>(null)
 const usernameInput = ref<HTMLInputElement | null>(null)
@@ -83,7 +100,11 @@ const submit = async () => {
   errorMessage.value = null
   errorMessage.value = await login(username.value, password.value)
   submitting.value = false
-  if (errorMessage.value) password.value = ''
+  if (errorMessage.value) {
+    // The password was cleared; don't leave the next attempt visible by default.
+    password.value = ''
+    showPassword.value = false
+  }
 }
 
 onMounted(() => usernameInput.value?.focus())
@@ -182,6 +203,56 @@ onMounted(() => usernameInput.value?.focus())
 .login-input:focus {
   border-color: var(--gf-primary);
   box-shadow: 0 0 0 1px var(--gf-primary);
+}
+
+.login-input-wrap {
+  position: relative;
+  display: flex;
+}
+
+.login-input-wrap .login-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.login-input--has-action {
+  padding-right: 2.25rem;
+}
+
+/* Edge/Chromium add their own reveal button to password fields; we have ours */
+.login-input::-ms-reveal {
+  display: none;
+}
+
+.login-reveal {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 100%;
+  padding: 0;
+  color: var(--gf-text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 0 var(--gf-radius-sm) var(--gf-radius-sm) 0;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.login-reveal:hover {
+  color: var(--gf-text);
+}
+
+.login-reveal:focus-visible {
+  outline: 2px solid var(--gf-primary);
+  outline-offset: -2px;
+}
+
+.login-reveal .pi {
+  font-size: 14px;
 }
 
 .login-error {

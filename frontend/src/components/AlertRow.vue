@@ -14,7 +14,7 @@
       @click="toggleAccordion"
       @keydown.enter.space.prevent="toggleAccordion"
     >
-      <div class="cell-name" :style="{ '--fs': fontSize }">
+      <div class="cell-name">
         <i
           :class="['chevron', 'pi', expanded ? 'pi-angle-down' : 'pi-angle-right', { 'is-hidden': !hasSubAlerts }]"
         ></i>
@@ -43,7 +43,7 @@
         >{{ alert.totals.normal }}</span>
       </div>
 
-      <div class="cell-labels">
+      <div class="cell-labels" :title="labelsTitle">
         <span v-for="(value, key) in alert.labels" :key="key" class="gf-label">
           <span class="gf-label-key">{{ key }}</span><span class="gf-label-value">{{ value }}</span>
         </span>
@@ -97,14 +97,12 @@ import { useAlert, type GrafanaAlert } from '../composables/useAlert'
 
 interface Props {
   alert: GrafanaAlert
-  fontSize?: number
   showNormalSubalerts?: boolean
   isNew?: boolean
   isWallDisplayMode?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  fontSize: 2,
   showNormalSubalerts: false,
   isNew: false,
   isWallDisplayMode: false
@@ -123,6 +121,11 @@ const { getStateIcon, getStateLabel, getDuration, useFilteredSubAlerts } = useAl
 const filteredSubAlerts = useFilteredSubAlerts(
   computed(() => props.alert),
   toRef(props, 'showNormalSubalerts')
+)
+
+// Full label list for the tooltip, since the cell clips after two rows
+const labelsTitle = computed(() =>
+  Object.entries(props.alert.labels ?? {}).map(([k, v]) => `${k}=${v}`).join('\n')
 )
 
 const hasSubAlerts = computed(() => !!props.alert.alerts && props.alert.alerts.length > 0)
@@ -148,7 +151,8 @@ const toggleAccordion = () => {
   grid-template-columns: var(--cols);
   gap: 1rem;
   align-items: center;
-  padding: 0.5rem 1rem;
+  /* Vertical rhythm follows the text size */
+  padding: max(0.375rem, calc(var(--fs-eff, 2) * 0.25rem)) 1rem;
   /* State colour bar on the left edge */
   box-shadow: inset 3px 0 0 var(--state-color);
   padding-left: calc(1rem + 3px);
@@ -197,7 +201,7 @@ const toggleAccordion = () => {
   align-items: center;
   gap: 0.4em;
   min-width: 0;
-  font-size: calc(var(--fs, 2) * 1rem);
+  font-size: var(--fs-name, 2rem);
   font-weight: 500;
   line-height: 1.25;
   color: var(--gf-text);
@@ -221,10 +225,14 @@ const toggleAccordion = () => {
   margin-right: 0.15em;
 }
 
+/* Long names wrap onto a second line before being cut off */
 .name-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   min-width: 0;
 }
 
@@ -235,25 +243,37 @@ const toggleAccordion = () => {
 }
 
 .cell-group {
-  font-size: 14px;
+  font-size: var(--fs-meta, 14px);
+  line-height: 1.3;
   color: var(--gf-text-secondary);
+  /* Two lines, then ellipsis; the full name is in the tooltip */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .cell-totals {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  /* 12px at the default size, like the former 0.75rem */
+  gap: calc(12em / 13);
+  font-size: var(--fs-count, 13px);
 }
 
 .cell-labels {
+  /* em below refers to the chip font size, so the clip height scales with it */
+  font-size: var(--fs-label, 12px);
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  align-content: flex-start;
+  gap: calc(4em / 12); /* 4px at the default size */
   min-width: 0;
-  max-height: 3.5em;
+  /* Show at most two rows of chips (chip = 1.5em tall + 2px border) */
+  max-height: calc(2 * (1.5em + 2px) + 4em / 12);
   overflow: hidden;
 }
 
@@ -267,13 +287,13 @@ const toggleAccordion = () => {
 }
 
 .state-text {
-  font-size: 12px;
+  font-size: var(--fs-state, 12px);
   font-weight: 500;
   color: var(--state-color);
 }
 
 .state-duration {
-  font-size: 15px;
+  font-size: var(--fs-duration, 15px);
   font-variant-numeric: tabular-nums;
   color: var(--gf-text);
 }
@@ -329,11 +349,7 @@ const toggleAccordion = () => {
     display: none;
   }
 
-  /* Keep the user's text size but stop names collapsing to a single word */
-  .cell-name {
-    font-size: min(calc(var(--fs, 2) * 1rem), 1.375rem);
-  }
-
+  /* (name size is capped for narrow screens in .type-scale, index.css) */
   .alert-details {
     padding-left: 1rem;
   }

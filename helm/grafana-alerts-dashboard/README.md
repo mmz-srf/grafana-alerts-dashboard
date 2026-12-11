@@ -62,6 +62,31 @@ helm install grafana-alerts-dashboard ./helm/grafana-alerts-dashboard \
 | `env.PORT` | Application port | `3001` |
 | `env.CORS_ORIGIN` | CORS origin | `*` |
 
+### Login (optional)
+
+Full documentation: [docs/AUTHENTICATION.md](../../docs/AUTHENTICATION.md).
+`AUTH_SESSION_SECRET` and `AUTH_USERS` go into the secret (`secrets.*`), the
+rest are plain `env.*` values.
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `env.AUTH_ENABLED` | Turns login on | `"false"` |
+| `secrets.AUTH_SESSION_SECRET` | HMAC key for session tokens, >= 32 chars, keep stable | – |
+| `secrets.AUTH_USERS` | JSON array of `{username, passwordHash, name?}` | – |
+| `env.AUTH_SESSION_TTL_DAYS` | Session lifetime in days. Sliding, no absolute maximum while a client keeps refreshing; rotate the secret to end all sessions | `7` |
+| `env.AUTH_TRUST_PROXY` | Number of reverse proxies in front (Express `trust proxy`). **Global**: also changes `req.ip`, `req.protocol`/`secure` and `req.hostname`. `"true"` trusts a client-supplied (spoofable) `X-Forwarded-For` and defeats the login rate limit. Set to `""` to leave it unset | `"1"` when `ingress.enabled`, otherwise unset |
+| `env.AUTH_REVOCATION_FILE` | File that keeps logged-out sessions across restarts. Single instance only. Set automatically by `persistence.enabled` | unset |
+| `env.AUTH_WS_ORIGIN_CHECK` | `"false"` disables the websocket `Origin` check | `"true"` |
+| `env.AUTH_COOKIE_SECURE` | `auto`, `true` or `false` | `auto` |
+| `persistence.enabled` | Mount a volume and set `AUTH_REVOCATION_FILE` to a file in it | `false` |
+| `persistence.existingClaim` | Existing PVC to use; empty = `emptyDir` (survives container restarts, not pod re-creation) | `""` |
+| `persistence.mountPath` / `persistence.fileName` | Where the file lives | `/data` / `revoked-sessions.json` |
+| `extraVolumes` / `extraVolumeMounts` | Additional volumes, added as-is | `[]` |
+
+The volume is writable for the container user (uid 1000) through
+`podSecurityContext.fsGroup: 1000`. The chart deploys a single pod; don't mount
+the same volume into several instances, they would overwrite each other's file.
+
 ### Resource Limits
 
 | Parameter | Description | Default |

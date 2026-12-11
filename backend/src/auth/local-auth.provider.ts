@@ -12,6 +12,8 @@ interface LocalUser {
 }
 
 const FAILED_LOGIN_DELAY_MS = 1000;
+/** Longer inputs are rejected before hashing so they can't be used to burn CPU. */
+const MAX_INPUT_LENGTH = 1024;
 
 /**
  * Username/password login for a handful of users defined in the AUTH_USERS
@@ -66,6 +68,9 @@ export class LocalAuthProvider implements AuthProvider {
     if (typeof username !== 'string' || typeof password !== 'string') {
       return null;
     }
+    if (username.length > MAX_INPUT_LENGTH || password.length > MAX_INPUT_LENGTH) {
+      return null;
+    }
 
     const id = username.trim().toLowerCase();
     const user = this.users.get(id);
@@ -75,8 +80,12 @@ export class LocalAuthProvider implements AuthProvider {
     );
 
     if (!user || !valid) {
+      // Only known usernames are logged: people sometimes type their password
+      // into the username field and it must not end up in the logs.
       this.logger.warn(
-        `Failed login for username ${JSON.stringify(username.slice(0, 64))}`,
+        user
+          ? `Failed login for user "${id}"`
+          : 'Failed login for an unknown username',
       );
       // Slows down password guessing without locking anyone out.
       await new Promise((r) => setTimeout(r, FAILED_LOGIN_DELAY_MS));

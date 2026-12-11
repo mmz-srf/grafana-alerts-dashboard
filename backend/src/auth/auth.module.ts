@@ -6,6 +6,7 @@ import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AUTH_PROVIDERS, AuthProvider } from './auth.types';
 import { LocalAuthProvider } from './local-auth.provider';
+import { RevocationService } from './revocation.service';
 import { SessionService } from './session.service';
 
 @Module({
@@ -33,9 +34,10 @@ import { SessionService } from './session.service';
         return active;
       },
     },
+    RevocationService,
     SessionService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [SessionService],
+  exports: [SessionService, AuthConfigService],
 })
 export class AuthModule {}
