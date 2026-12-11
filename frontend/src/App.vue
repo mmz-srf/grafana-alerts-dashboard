@@ -140,7 +140,8 @@
 
       <div
         v-else-if="viewMode === 'compact'"
-        :class="['gf-panel', 'alert-table', { 'no-actions': isWallDisplayMode }]"
+        :class="['gf-panel', 'alert-table', 'type-scale', { 'no-actions': isWallDisplayMode }]"
+        :style="{ '--fs': fontSize }"
       >
         <div class="table-head" role="row">
           <div class="head-name">Alert rule</div>
@@ -154,19 +155,17 @@
           v-for="alert in sortedAlerts"
           :key="`${alert.instanceName || 'default'}-${alert.id}`"
           :alert="alert"
-          :fontSize="fontSize"
           :showNormalSubalerts="showNormalSubalerts"
           :isNew="highlightDuration > 0 && newAlertIds.has(alert.id)"
           :isWallDisplayMode="isWallDisplayMode"
         />
       </div>
 
-      <div v-else class="alerts-grid">
+      <div v-else class="alerts-grid type-scale" :style="{ '--fs': fontSize }">
         <AlertCard
           v-for="alert in sortedAlerts"
           :key="`${alert.instanceName || 'default'}-${alert.id}`"
           :alert="alert"
-          :fontSize="fontSize"
           :showNormalSubalerts="showNormalSubalerts"
           :isWallDisplayMode="isWallDisplayMode"
           :isNew="highlightDuration > 0 && newAlertIds.has(alert.id)"
@@ -885,12 +884,13 @@ onUnmounted(() => {
 /* ---------- Compact table ---------- */
 .alert-table {
   /* Proportional columns so the alert name keeps most of the width at any size */
-  --cols: minmax(0, 2.2fr) minmax(0, 1fr) 110px minmax(0, 1.4fr) 140px 44px;
+  /* (totals / state widths follow the text size, see .type-scale) */
+  --cols: minmax(0, 2.2fr) minmax(0, 1fr) var(--col-totals) minmax(0, 1.4fr) var(--col-state) 44px;
   overflow: hidden;
 }
 
 .alert-table.no-actions {
-  --cols: minmax(0, 2.2fr) minmax(0, 1fr) 110px minmax(0, 1.4fr) 140px;
+  --cols: minmax(0, 2.2fr) minmax(0, 1fr) var(--col-totals) minmax(0, 1.4fr) var(--col-state);
 }
 
 .table-head {
@@ -899,7 +899,7 @@ onUnmounted(() => {
   gap: 1rem;
   align-items: center;
   padding: 0.5rem 1rem 0.5rem calc(1rem + 3px);
-  font-size: 13px;
+  font-size: var(--fs-head, 13px);
   font-weight: 500;
   color: var(--gf-primary-text);
   border-bottom: 1px solid var(--gf-border-weak);
@@ -933,11 +933,11 @@ onUnmounted(() => {
 @media (max-width: 1024px) {
   .alert-table,
   .alert-table.no-actions {
-    --cols: minmax(0, 1fr) 100px 150px 44px;
+    --cols: minmax(0, 1fr) var(--col-totals) var(--col-state) 44px;
   }
 
   .alert-table.no-actions {
-    --cols: minmax(0, 1fr) 100px 150px;
+    --cols: minmax(0, 1fr) var(--col-totals) var(--col-state);
   }
 
   .head-group,

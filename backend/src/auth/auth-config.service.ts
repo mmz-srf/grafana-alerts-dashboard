@@ -2,7 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 const MIN_SECRET_LENGTH = 32;
-const DEFAULT_TTL_DAYS = 30;
+/** Rejects obviously weak secrets such as 'aaaa…' or '1234512345…'. */
+const MIN_SECRET_DISTINCT_CHARS = 10;
+const DEFAULT_TTL_DAYS = 7;
 
 /**
  * Global auth settings, read once at startup.
@@ -21,6 +23,11 @@ export class AuthConfigService {
   readonly sessionTtlSeconds: number;
   /** 'auto' = Secure flag when the request arrived via HTTPS (incl. X-Forwarded-Proto). */
   readonly cookieSecure: boolean | 'auto';
+  /**
+   * Optional file the logout denylist is persisted to, so revoked sessions stay
+   * revoked across restarts. Empty = in-memory only. See docs/AUTHENTICATION.md.
+   */
+  readonly revocationFile: string;
 
   constructor(config: ConfigService) {
     this.enabled = parseBool(config.get<string>('AUTH_ENABLED'), false);
@@ -37,6 +44,8 @@ export class AuthConfigService {
     const secure = config.get<string>('AUTH_COOKIE_SECURE', 'auto');
     this.cookieSecure = secure === 'auto' ? 'auto' : parseBool(secure, true);
 
+    this.revocationFile = config.get<string>('AUTH_REVOCATION_FILE', '').trim();
+
     if (!this.enabled) {
       this.logger.warn(
         'Authentication is disabled (AUTH_ENABLED is not "true"). The dashboard is publicly accessible.',
@@ -48,6 +57,12 @@ export class AuthConfigService {
       throw new Error(
         `AUTH_ENABLED=true requires AUTH_SESSION_SECRET with at least ${MIN_SECRET_LENGTH} characters ` +
           '(generate one with: openssl rand -base64 48)',
+      );
+    }
+    if (new Set(this.sessionSecret).size < MIN_SECRET_DISTINCT_CHARS) {
+      throw new Error(
+        'AUTH_SESSION_SECRET is too predictable (too few distinct characters); ' +
+          'generate one with: openssl rand -base64 48',
       );
     }
     this.logger.log(

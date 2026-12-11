@@ -65,6 +65,7 @@ export async function login(username: string, password: string): Promise<string 
       body: JSON.stringify({ username, password }),
     })
     if (res.status === 401) return 'Invalid username or password.'
+    if (res.status === 429) return 'Too many failed attempts. Please wait a few minutes and try again.'
     if (!res.ok) return `Login failed (HTTP ${res.status}).`
   } catch {
     return 'Server not reachable. Please try again.'
@@ -73,9 +74,17 @@ export async function login(username: string, password: string): Promise<string 
   return null
 }
 
+/**
+ * Ends the session. The backend revokes it server-side (the cookie value stops
+ * working even if it was copied) and closes the open websocket. That call is
+ * best effort: if the backend can't be reached, the local state is cleared
+ * anyway so the user is taken to the login page.
+ */
 export async function logout(): Promise<void> {
   try {
     await fetch('/api/auth/logout', { method: 'POST' })
+  } catch (e) {
+    console.warn('Logout request failed, session may stay valid on the server until it expires:', e)
   } finally {
     auth.user = null
     auth.status = 'unauthenticated'

@@ -71,7 +71,9 @@ env:
   # Login (see docs/AUTHENTICATION.md). When "true", AUTH_SESSION_SECRET and
   # AUTH_USERS must be present in the secret below, otherwise the pod won't start.
   AUTH_ENABLED: "false"
-  # AUTH_SESSION_TTL_DAYS: "30"   # sliding: renewed while the dashboard is open
+  # AUTH_SESSION_TTL_DAYS: "7"    # sliding: renewed while the dashboard is open
+  # AUTH_TRUST_PROXY: "1"         # number of reverse proxies in front (real client IP for the login rate limit)
+  # AUTH_REVOCATION_FILE: ""      # persist logouts across restarts; needs a writable volume path
   # AUTH_COOKIE_SECURE: "auto"    # auto | true | false
 
 secrets:
