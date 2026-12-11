@@ -246,7 +246,7 @@ const toggleExpanded = () => {
 }
 
 .state-text .pi {
-  font-size: 0.85em;
+  font-size: calc(10em / 12);
 }
 
 .card-since {
@@ -284,7 +284,7 @@ const toggleExpanded = () => {
 }
 
 .card-group .pi {
-  font-size: 0.85em;
+  font-size: calc(11em / 13);
 }
 
 .card-totals {
@@ -296,8 +296,8 @@ const toggleExpanded = () => {
 .card-labels {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25em;
-  font-size: var(--fs-label, 12px);
+  gap: calc(4em / 12);
+  font-size: var(--fs-card-label, 12px);
 }
 
 /* ---- Expand ---- */

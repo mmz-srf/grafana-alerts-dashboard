@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpException,
   HttpStatus,
+  Logger,
   NotFoundException,
   Post,
   Req,
@@ -17,26 +18,21 @@ import { Public } from './auth.guard';
 import { LocalAuthProvider } from './local-auth.provider';
 import { readCookie, SESSION_COOKIE, SessionService } from './session.service';
 import { SessionResponse, SessionUser } from './auth.types';
-import { LoginThrottle } from './login-throttle';
-
-// Failed attempts per client IP / per username within the window. Generous
-// enough for typos, small enough to make online guessing pointless.
-const THROTTLE_WINDOW_MS = 15 * 60 * 1000;
-const MAX_FAILURES_PER_IP = 10;
-const MAX_FAILURES_PER_USERNAME = 20;
+import { AuthConfigService } from './auth-config.service';
+import { LoginLimiter } from './login-throttle';
 
 @Public()
 @Controller('api/auth')
 export class AuthController {
-  private readonly ipThrottle = new LoginThrottle(MAX_FAILURES_PER_IP, THROTTLE_WINDOW_MS);
-  private readonly userThrottle = new LoginThrottle(
-    MAX_FAILURES_PER_USERNAME,
-    THROTTLE_WINDOW_MS,
-  );
+  private readonly logger = new Logger(AuthController.name);
+  /** See login-throttle.ts for the limits and why they are shaped this way. */
+  private readonly limiter = new LoginLimiter();
+  private warnedAboutForwardedFor = false;
 
   constructor(
     private readonly sessions: SessionService,
     private readonly local: LocalAuthProvider,
+    private readonly config: AuthConfigService,
   ) {}
 
   /**
@@ -55,6 +51,7 @@ export class AuthController {
       return { enabled: false, authenticated: true, user: null, providers: [] };
     }
 
+    this.warnIfProxyNotTrusted(req);
     const session = this.sessions.resolveSession(req.headers.cookie);
     const user = session?.user ?? null;
     if (session) {
@@ -84,33 +81,31 @@ export class AuthController {
       throw new NotFoundException();
     }
 
-    const ipKey = req.ip ?? 'unknown';
-    const userKey =
+    this.warnIfProxyNotTrusted(req);
+    const username =
       typeof body?.username === 'string'
         ? body.username.trim().toLowerCase().slice(0, 64)
         : '';
-    const retryAfter = Math.max(
-      this.ipThrottle.retryAfterSeconds(ipKey),
-      userKey ? this.userThrottle.retryAfterSeconds(userKey) : 0,
-    );
-    if (retryAfter > 0) {
-      res.setHeader('Retry-After', String(retryAfter));
+    const decision = this.limiter.begin(req.ip ?? '', username);
+    if (!decision.allowed) {
+      res.setHeader('Retry-After', String(Math.max(1, decision.retryAfterSeconds)));
       throw new HttpException(
         'Too many failed login attempts. Try again later.',
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
 
-    const user = await this.local.authenticate(body?.username, body?.password);
-    if (!user) {
-      this.ipThrottle.recordFailure(ipKey);
-      if (userKey) this.userThrottle.recordFailure(userKey);
-      throw new UnauthorizedException('Invalid username or password');
+    let user: SessionUser | null = null;
+    try {
+      // Progressive delay once a username is being guessed from many places.
+      if (decision.delayMs > 0) await sleep(decision.delayMs);
+      user = await this.local.authenticate(body?.username, body?.password);
+    } finally {
+      // An attempt that ended in an error counts as failed.
+      this.limiter.finish(decision.ticket, !!user);
     }
+    if (!user) throw new UnauthorizedException('Invalid username or password');
 
-    // Not resetting the IP counter: a client that owns one valid account must
-    // not be able to wipe its failure count while guessing other passwords.
-    this.userThrottle.reset(userKey);
     this.sessions.issue(req, res, user);
     return { user };
   }
@@ -125,4 +120,28 @@ export class AuthController {
     if (this.sessions.enabled) this.sessions.revoke(req.headers.cookie);
     this.sessions.clear(req, res);
   }
+
+  /**
+   * Behind a reverse proxy without AUTH_TRUST_PROXY every client shares the
+   * proxy's address, so the per-IP login limit would hit all users together.
+   * Say so once, as soon as a forwarding header shows up.
+   */
+  private warnIfProxyNotTrusted(req: Request): void {
+    if (
+      this.warnedAboutForwardedFor ||
+      this.config.trustProxy !== undefined ||
+      !req.headers['x-forwarded-for']
+    ) {
+      return;
+    }
+    this.warnedAboutForwardedFor = true;
+    this.logger.warn(
+      'Received an X-Forwarded-For header but AUTH_TRUST_PROXY is not set: all clients ' +
+        'are seen with the proxy\'s address, so the login rate limit is shared by every user ' +
+        'and one client can lock the others out. Set AUTH_TRUST_PROXY to the number of ' +
+        'proxies in front of the app (e.g. 1). See docs/AUTHENTICATION.md.',
+    );
+  }
 }
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

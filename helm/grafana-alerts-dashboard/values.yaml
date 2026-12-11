@@ -49,6 +49,23 @@ ingress:
   #    hosts:
   #      - grafana-alerts.example.com
 
+# Keeps the logout list (AUTH_REVOCATION_FILE) across restarts, see
+# docs/AUTHENTICATION.md. The chart runs a single pod; do not share the volume
+# between several instances, they would overwrite each other's file.
+persistence:
+  enabled: false
+  # Name of an existing PersistentVolumeClaim. Empty = emptyDir, which survives
+  # container restarts but not the pod being recreated (e.g. helm upgrade).
+  existingClaim: ""
+  mountPath: /data
+  fileName: revoked-sessions.json
+  # The volume is made writable for the container user through
+  # podSecurityContext.fsGroup (1000); keep both in sync if you change them.
+
+# Escape hatch for anything else (e.g. a CSI secret volume); added as-is.
+extraVolumes: []
+extraVolumeMounts: []
+
 resources:
   limits:
     cpu: 500m
@@ -72,8 +89,10 @@ env:
   # AUTH_USERS must be present in the secret below, otherwise the pod won't start.
   AUTH_ENABLED: "false"
   # AUTH_SESSION_TTL_DAYS: "7"    # sliding: renewed while the dashboard is open
-  # AUTH_TRUST_PROXY: "1"         # number of reverse proxies in front (real client IP for the login rate limit)
-  # AUTH_REVOCATION_FILE: ""      # persist logouts across restarts; needs a writable volume path
+  # AUTH_TRUST_PROXY: "1"         # number of reverse proxies in front. Defaults to "1" when ingress.enabled
+  #                               # (set "" to turn that off). Express `trust proxy`, global: see docs/AUTHENTICATION.md
+  # AUTH_REVOCATION_FILE: ""      # persist logouts across restarts; set automatically by persistence.enabled
+  # AUTH_WS_ORIGIN_CHECK: "true"  # "false" disables the websocket Origin check (only if it rejects your own proxy setup)
   # AUTH_COOKIE_SECURE: "auto"    # auto | true | false
 
 secrets:

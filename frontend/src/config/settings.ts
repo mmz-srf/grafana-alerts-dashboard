@@ -28,3 +28,17 @@ export const getFallbackDefaults = (): AppSettings => ({
   notificationSound: 'notification-1.mp3',
   notificationVolume: 0.5,
 })
+
+export const FONT_SIZE_MIN = 1
+export const FONT_SIZE_MAX = 3
+export const FONT_SIZE_DEFAULT = 2
+
+/**
+ * Text size comes from a user-editable cookie or backend config; it ends up in
+ * CSS calc(), so coerce it to a number within the slider range.
+ */
+export const normalizeFontSize = (value: unknown): number => {
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? parseFloat(value) : NaN
+  if (!Number.isFinite(n)) return FONT_SIZE_DEFAULT
+  return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, n))
+}

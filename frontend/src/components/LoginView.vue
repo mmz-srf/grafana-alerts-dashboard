@@ -35,12 +35,15 @@
               :type="showPassword ? 'text' : 'password'"
               name="password"
               autocomplete="current-password"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
               required
             />
             <button
               type="button"
               class="login-reveal"
-              :aria-label="showPassword ? 'Hide password' : 'Show password'"
+              aria-label="Show password"
               :aria-pressed="showPassword"
               @mousedown.prevent
               @click="showPassword = !showPassword"
@@ -214,6 +217,11 @@ onMounted(() => usernameInput.value?.focus())
 
 .login-input--has-action {
   padding-right: 2.25rem;
+}
+
+/* Edge/Chromium add their own reveal button to password fields; we have ours */
+.login-input::-ms-reveal {
+  display: none;
 }
 
 .login-reveal {

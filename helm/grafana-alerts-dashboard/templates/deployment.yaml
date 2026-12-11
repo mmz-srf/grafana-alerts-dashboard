@@ -27,6 +27,15 @@ spec:
       containerPort: {{ .Values.service.targetPort }}
       protocol: TCP
     env:
+    {{- /* Behind the ingress every client would otherwise share the ingress controller's IP (login rate limit). */}}
+    {{- if and .Values.ingress.enabled (not (hasKey .Values.env "AUTH_TRUST_PROXY")) }}
+    - name: AUTH_TRUST_PROXY
+      value: "1"
+    {{- end }}
+    {{- if and .Values.persistence.enabled (not (hasKey .Values.env "AUTH_REVOCATION_FILE")) }}
+    - name: AUTH_REVOCATION_FILE
+      value: {{ printf "%s/%s" (.Values.persistence.mountPath | trimSuffix "/") .Values.persistence.fileName | quote }}
+    {{- end }}
     {{- range $key, $value := .Values.env }}
     - name: {{ $key }}
       value: {{ $value | quote }}
@@ -34,12 +43,37 @@ spec:
     envFrom:
     - secretRef:
         name: {{ .Values.secrets.name | default (include "grafana-alerts-dashboard.fullname" .) }}
+    {{- if or .Values.persistence.enabled .Values.extraVolumeMounts }}
+    volumeMounts:
+    {{- if .Values.persistence.enabled }}
+    - name: data
+      mountPath: {{ .Values.persistence.mountPath }}
+    {{- end }}
+    {{- with .Values.extraVolumeMounts }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- end }}
     livenessProbe:
       {{- toYaml .Values.livenessProbe | nindent 6 }}
     readinessProbe:
       {{- toYaml .Values.readinessProbe | nindent 6 }}
     resources:
       {{- toYaml .Values.resources | nindent 6 }}
+  {{- if or .Values.persistence.enabled .Values.extraVolumes }}
+  volumes:
+  {{- if .Values.persistence.enabled }}
+  - name: data
+    {{- if .Values.persistence.existingClaim }}
+    persistentVolumeClaim:
+      claimName: {{ .Values.persistence.existingClaim }}
+    {{- else }}
+    emptyDir: {}
+    {{- end }}
+  {{- end }}
+  {{- with .Values.extraVolumes }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
+  {{- end }}
   {{- with .Values.nodeSelector }}
   nodeSelector:
     {{- toYaml . | nindent 4 }}

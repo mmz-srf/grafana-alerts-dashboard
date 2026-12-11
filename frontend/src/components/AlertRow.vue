@@ -203,7 +203,7 @@ const toggleAccordion = () => {
   min-width: 0;
   font-size: var(--fs-name, 2rem);
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1.25;
   color: var(--gf-text);
 }
 
@@ -259,7 +259,8 @@ const toggleAccordion = () => {
 .cell-totals {
   display: flex;
   align-items: center;
-  gap: 0.75em;
+  /* 12px at the default size, like the former 0.75rem */
+  gap: calc(12em / 13);
   font-size: var(--fs-count, 13px);
 }
 
@@ -269,10 +270,10 @@ const toggleAccordion = () => {
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
-  gap: 0.25em;
+  gap: calc(4em / 12); /* 4px at the default size */
   min-width: 0;
-  /* Show at most two rows of chips (chip = 1.75em tall incl. border) */
-  max-height: calc(2 * (1.75em + 2px) + 0.25em);
+  /* Show at most two rows of chips (chip = 1.5em tall + 2px border) */
+  max-height: calc(2 * (1.5em + 2px) + 4em / 12);
   overflow: hidden;
 }
 

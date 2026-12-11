@@ -116,9 +116,18 @@ export class SessionService {
     const token = readCookie(cookieHeader, SESSION_COOKIE);
     const payload = token ? this.verify(token) : null;
     if (!payload) return;
-    // Renewals can only happen while the session is valid, so no token of this
-    // session can outlive "now + one full session lifetime".
-    this.revocations.revoke(payload.sid, this.config.sessionTtlSeconds);
+    // Keep the entry until no token of this session can still be valid: the
+    // presented token's own expiry, the newest renewal this instance issued,
+    // or one full lifetime under the *current* TTL (renewals only happen
+    // while the session is valid), whichever is latest. Using the token's own
+    // `exp` keeps tokens issued under a longer, since lowered, AUTH_SESSION_TTL_DAYS
+    // revoked for their whole life.
+    const until = Math.max(
+      payload.exp * 1000,
+      this.latestExpiry.get(payload.sid) ?? 0,
+      Date.now() + this.config.sessionTtlSeconds * 1000,
+    );
+    this.revocations.revoke(payload.sid, until);
     this.latestExpiry.delete(payload.sid);
     this.logger.log(`User "${payload.sub}" logged out`);
   }

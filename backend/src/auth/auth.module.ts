@@ -38,6 +38,6 @@ import { SessionService } from './session.service';
     SessionService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [SessionService],
+  exports: [SessionService, AuthConfigService],
 })
 export class AuthModule {}

@@ -31,6 +31,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
+import { apiFetch, sessionLost } from '../auth'
 
 interface Annotation {
   id: number
@@ -72,7 +73,10 @@ const fetchAnnotations = async () => {
       loading.value = false
       return
     }
-    const response = await fetch(`/api/annotations?alertId=${props.alertId}&instanceName=${encodeURIComponent(props.instanceName)}`)
+    const response = await apiFetch(`/api/annotations?alertId=${props.alertId}&instanceName=${encodeURIComponent(props.instanceName)}`)
+
+    // Session gone: the app is switching to the login page, nothing to show.
+    if (sessionLost(response)) return
 
     if (!response.ok) {
       throw new Error('Failed to fetch annotations')

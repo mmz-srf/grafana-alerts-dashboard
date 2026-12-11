@@ -68,6 +68,7 @@
 <script setup lang="ts">
 import { reactive, ref, onMounted } from 'vue'
 import { useAlert } from '../composables/useAlert'
+import { apiFetch, sessionLost } from '../auth'
 
 interface Props {
   silenceIds: string[]
@@ -105,10 +106,11 @@ const loadAllSilences = async () => {
     await Promise.all(
       props.silenceIds.map(async (silenceId) => {
         try {
-          const response = await fetch(
+          const response = await apiFetch(
             `/api/silences/${silenceId}?instanceName=${encodeURIComponent(props.instanceName)}&silenceId=${encodeURIComponent(silenceId)}`
           )
           
+          if (sessionLost(response)) return
           if (response.ok) {
             const data = await response.json()
             silences[silenceId] = data

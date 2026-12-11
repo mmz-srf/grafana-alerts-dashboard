@@ -97,39 +97,55 @@ body {
 
 /*
  * Text-size scale. The "Text size" slider sets a single unitless `--fs`
- * (1 = 50 %, 2 = 100 %, 3 = 150 %) on the alert list container
- * (App.vue). Every alert-list font size and the text-driven column widths
- * derive from it here, so the slider scales name, rule group, instance,
- * labels, header and state consistently. Defaults match the former
- * hard-coded px sizes at `--fs: 2`. Floors keep small text legible.
- * Hierarchy: name > rule group / instance > labels.
+ * (1 = 50 %, 2 = 100 %, 3 = 150 %) on the alert list container (App.vue).
+ * The alert-list font sizes and the text-driven column widths derive from it
+ * here. Every factor is chosen so that `--fs: 2` reproduces the former
+ * hard-coded sizes exactly (name 32px, group 14px, instance 11px, labels 12px,
+ * header/count 13px, state 12px/15px, columns 110px/140px). Floors keep small
+ * text legible. Hierarchy: name > rule group / instance > labels.
+ * Only the alert rows and cards opt in (see the scoped rules below), so chips
+ * elsewhere (e.g. the instance list inside an expanded alert) keep the plain
+ * `.gf-*` look.
  */
 .type-scale {
   --fs-eff: var(--fs, 2);
 
   /* Compact table */
   --fs-name: calc(var(--fs-eff) * 1rem);
-  --fs-meta: max(10px, calc(var(--fs-eff) * 0.45rem)); /* rule group */
-  --fs-badge: max(10px, calc(var(--fs-eff) * 0.35rem)); /* instance */
+  --fs-meta: max(10px, calc(var(--fs-eff) * 0.4375rem)); /* rule group */
+  --fs-badge: max(10px, calc(var(--fs-eff) * 0.34375rem)); /* instance */
   --fs-label: max(10px, calc(var(--fs-eff) * 0.375rem)); /* label chips */
-  --fs-head: max(11px, calc(var(--fs-eff) * 0.4rem)); /* column headers */
-  --fs-count: max(10px, calc(var(--fs-eff) * 0.4rem));
+  --fs-head: max(11px, calc(var(--fs-eff) * 0.40625rem)); /* column headers */
+  --fs-count: max(10px, calc(var(--fs-eff) * 0.40625rem));
   --fs-state: max(10px, calc(var(--fs-eff) * 0.375rem)); /* "Alerting" */
-  --fs-duration: max(11px, calc(var(--fs-eff) * 0.47rem)); /* "3d 4h" */
+  --fs-duration: max(11px, calc(var(--fs-eff) * 0.46875rem)); /* "3d 4h" */
 
-  /* Grid cards */
-  --fs-card-title: max(12px, calc(var(--fs-eff) * 0.5rem));
-  --fs-card-value: calc(var(--fs-eff) * 1.1rem);
-  --fs-card-meta: max(10px, calc(var(--fs-eff) * 0.4rem));
-  --fs-card-sub: max(10px, calc(var(--fs-eff) * 0.375rem));
+  /* Grid cards (follow the slider fully, also on narrow screens) */
+  --fs-card-title: max(12px, calc(var(--fs, 2) * 0.5rem));
+  --fs-card-value: calc(var(--fs, 2) * 1.1rem);
+  --fs-card-meta: max(10px, calc(var(--fs, 2) * 0.40625rem));
+  --fs-card-sub: max(10px, calc(var(--fs, 2) * 0.375rem));
+  --fs-card-label: max(10px, calc(var(--fs, 2) * 0.375rem));
+  --fs-card-badge: max(10px, calc(var(--fs, 2) * 0.34375rem));
 
-  /* Text-driven column widths of the compact table */
-  --col-totals: max(72px, calc(var(--fs-eff) * 3.5rem));
-  --col-state: max(96px, calc(var(--fs-eff) * 4.4rem));
+  /* Text-driven column widths of the compact table (>1024px) */
+  --col-totals: max(72px, calc(var(--fs-eff) * 3.4375rem));
+  --col-state: max(96px, calc(var(--fs-eff) * 4.375rem));
 }
 
-/* Narrow screens: keep the user's text size, but cap it so names and the
-   fixed state column don't collapse (the old `min(..., 1.375rem)` cap). */
+/* Tablet: narrower columns (100px / 150px at the default size) that are also
+   capped relative to the table, so large text can't squeeze the name column. */
+@media (max-width: 1024px) {
+  .type-scale {
+    --fs-name: min(calc(var(--fs-eff) * 1rem), 2.25rem);
+    --col-totals: min(max(72px, calc(var(--fs-eff) * 3.125rem)), 16%);
+    --col-state: min(max(96px, calc(var(--fs-eff) * 4.6875rem)), 24%);
+  }
+}
+
+/* Narrow screens: the table's columns are fixed-width there, so cap the table
+   text (names are capped harder, the old `min(..., 1.375rem)`). Grid cards use
+   the --fs-card-* tokens above and keep following the slider. */
 @media (max-width: 768px) {
   .type-scale {
     --fs-eff: min(var(--fs, 2), 2);
@@ -137,6 +153,40 @@ body {
   }
 }
 
+/* Chips, badges and counts inside alert rows / cards scale with the text size
+   through `em` (factors are px-at-default / font-size, so --fs: 2 equals the
+   plain .gf-* values below). Scoped to the row and card headers/bodies, not
+   the expanded details, so sub-alert chips look as before. */
+.type-scale :is(.alert-row, .card-header, .card-body) .gf-label {
+  font-size: 1em;
+}
+
+.type-scale :is(.alert-row, .card-header, .card-body) :is(.gf-label-key, .gf-label-value) {
+  padding: 0.25em 0.5em;
+}
+
+.type-scale :is(.alert-row, .card-header, .card-body) .gf-count {
+  font-size: 1em;
+  gap: calc(6em / 13);
+}
+
+.type-scale :is(.alert-row, .card-header, .card-body) .gf-count::before {
+  width: calc(8em / 13);
+  height: calc(8em / 13);
+}
+
+.type-scale :is(.alert-row, .card-header, .card-body) .gf-instance {
+  gap: calc(4em / 11);
+  padding: calc(2em / 11) calc(6em / 11);
+}
+
+.type-scale .alert-row .gf-instance {
+  font-size: var(--fs-badge);
+}
+
+.type-scale .card-header .gf-instance {
+  font-size: var(--fs-card-badge);
+}
 
 /* A Grafana panel: flat surface, hairline border, small title */
 .gf-panel {
@@ -168,8 +218,8 @@ body {
 .gf-label {
   display: inline-flex;
   align-items: stretch;
-  font-size: var(--fs-label, 12px);
-  line-height: 1.25;
+  font-size: 12px;
+  line-height: 1;
   border: 1px solid var(--gf-border-weak);
   border-radius: var(--gf-radius-sm);
   overflow: hidden;
@@ -179,8 +229,7 @@ body {
 
 .gf-label-key,
 .gf-label-value {
-  /* em padding so the chip grows with the text size */
-  padding: 0.25em 0.5em;
+  padding: 3px 6px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -192,18 +241,17 @@ body {
 
 .gf-label-value {
   color: var(--gf-text);
-  font-weight: 500;
 }
 
 /* Instance (Grafana datasource / stack) badge */
 .gf-instance {
   display: inline-flex;
   align-items: center;
-  gap: 0.25em;
-  padding: 0.15em 0.5em;
-  font-size: var(--fs-badge, 11px);
+  gap: 0.25rem;
+  padding: 2px 6px;
+  font-size: 11px;
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.2;
   letter-spacing: 0.02em;
   color: var(--gf-purple);
   background: color-mix(in srgb, var(--gf-purple) 14%, transparent);
@@ -217,8 +265,8 @@ body {
 .gf-count {
   display: inline-flex;
   align-items: center;
-  gap: 0.4em;
-  font-size: var(--fs-count, 13px);
+  gap: 0.375rem;
+  font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--gf-text);
@@ -227,8 +275,8 @@ body {
 
 .gf-count::before {
   content: '';
-  width: 0.6em;
-  height: 0.6em;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: currentColor;
 }
