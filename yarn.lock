@@ -1383,13 +1383,14 @@ axios@^1.13.2:
     form-data "^4.0.4"
     proxy-from-env "^1.1.0"
 
-"backend@file:/Users/carafagi/workdir/grafana-monitoring-dashboard/backend":
+"backend@file:backend":
   version "1.0.0"
   resolved "file:backend"
   dependencies:
     "@nestjs/common" "^11.1.12"
     "@nestjs/config" "^4.0.2"
     "@nestjs/core" "^11.1.12"
+    "@nestjs/jwt" "^11.0.2"
     "@nestjs/platform-express" "^11.1.12"
     "@nestjs/platform-socket.io" "^11.1.12"
     "@nestjs/schedule" "^6.1.0"
@@ -2277,7 +2278,7 @@ fresh@^2.0.0:
   resolved "https://registry.npmjs.org/fresh/-/fresh-2.0.0.tgz"
   integrity sha512-Rx/WycZ60HOaqLKAi6cHRKKI7zxWbJ31MhntmtwMoaTeF7XFH9hhBp8vITaMidfljRQ6eYWCKkaTK+ykVJHP2A==
 
-"frontend@file:/Users/carafagi/workdir/grafana-monitoring-dashboard/frontend":
+"frontend@file:frontend":
   version "1.0.0"
   resolved "file:frontend"
   dependencies:
