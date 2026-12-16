@@ -13,7 +13,7 @@
     "hash-password": "ts-node src/cli/hash-password.ts"
   },
   "dependencies": {
-    "@nestjs/common": "^11.1.12",
+    "@nestjs/common": "^11.2.14",
     "@nestjs/config": "^4.0.2",
     "@nestjs/core": "^11.1.12",
     "@nestjs/jwt": "^11.0.2",
