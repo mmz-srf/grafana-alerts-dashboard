@@ -27,6 +27,8 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    # A normal build takes a few minutes. Fail instead of hanging for hours.
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -66,5 +68,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # The cache is only an optimisation: a failed export ("error writing layer
+          # blob") must not fail a build whose image was pushed successfully.
+          cache-to: type=gha,mode=max,ignore-error=true
           platforms: linux/amd64,linux/arm64
