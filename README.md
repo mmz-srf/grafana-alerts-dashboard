@@ -42,6 +42,8 @@ More screenshots in [docs/README.md](./docs/README.md)
 
 The application uses **distroless images** for minimal attack surface and smaller image sizes.
 
+Stages use moving image tags: pushing the git tag `dev-latest` or `int-latest` builds and publishes that image automatically, `prd-latest` is promoted manually. See [docs/RELEASE_STAGES.md](./docs/RELEASE_STAGES.md).
+
 ### Quick Start with Docker Compose
 
 1. Getting a Grafana API Key

@@ -1,16 +1,24 @@
 name: Build and Push Docker Image
 
+# Triggers:
+#   - v*          release tags            -> image tagged with the version (1.2.3, 1.2, 1) + sha
+#   - dev-latest  moving stage tag (dev)  -> image tagged `dev-latest` + sha
+#   - int-latest  moving stage tag (int)  -> image tagged `int-latest` + sha
+#
+# `prd-latest` is deliberately NOT triggered by a tag push: it is promoted by hand
+# with the "Promote image to prd-latest" workflow. See docs/RELEASE_STAGES.md.
 on:
   push:
-  #  branches:
-  #   - main
-  #   - master
     tags:
       - 'v*'
-  #pull_request:
-  #  branches:
-  #    - main
-  #    - master
+      - 'dev-latest'
+      - 'int-latest'
+
+# The stage tags are moved (force-pushed) to new commits. If two pushes of the
+# same tag overlap, the older build is cancelled so the newest push always wins.
+concurrency:
+  group: docker-build-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   REGISTRY: ghcr.io
@@ -31,7 +39,6 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GitHub Container Registry
-        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -44,20 +51,18 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=ref,event=branch
-            type=ref,event=pr
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
             type=sha
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ github.ref_name }},enable=${{ github.ref_name == 'dev-latest' || github.ref_name == 'int-latest' }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
         with:
           context: .
           file: ./Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
