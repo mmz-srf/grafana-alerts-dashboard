@@ -1,5 +1,12 @@
 # Multi-stage build for both frontend and backend
-FROM node:24-alpine AS builder
+#
+# The builder always runs on the machine doing the build (--platform=$BUILDPLATFORM),
+# never emulated: it only produces JavaScript (backend dist, frontend dist) and the
+# pure-JS node_modules, which are identical for amd64 and arm64. Building the arm64
+# image under QEMU emulation was slow and crashed with "Illegal instruction".
+# The final stage below only COPYs files, so it needs no emulation either.
+# If a runtime dependency ever ships a native addon, this must go back to the target platform.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS builder
 
 WORKDIR /app
 
