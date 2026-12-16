@@ -2,6 +2,7 @@
   <Drawer
     v-model:visible="isVisible"
     position="right"
+    :blockScroll="true"
     class="settings-drawer"
     :pt="{ header: { class: 'settings-drawer-header' } }"
   >
@@ -27,6 +28,8 @@
             optionValue="value"
             placeholder="Select states"
             :maxSelectedLabels="3"
+            appendTo="self"
+            :ref="keepOpenOnScroll"
             class="field-input"
           >
             <template #option="slotProps">
@@ -47,6 +50,8 @@
             :options="availableInstances"
             placeholder="All instances"
             :maxSelectedLabels="3"
+            appendTo="self"
+            :ref="keepOpenOnScroll"
             class="field-input"
           >
             <template #option="slotProps">
@@ -69,6 +74,8 @@
             display="chip"
             filter
             :maxSelectedLabels="3"
+            appendTo="self"
+            :ref="keepOpenOnScroll"
             class="field-input"
           >
             <template #option="slotProps">
@@ -178,6 +185,8 @@
             optionLabel="label"
             optionValue="value"
             placeholder="None"
+            appendTo="self"
+            :ref="keepOpenOnScroll"
             class="field-input"
           />
         </div>
@@ -267,6 +276,19 @@ const emit = defineEmits<{
   'update:notificationVolume': [value: number]
 }>()
 
+/**
+ * PrimeVue closes every dropdown as soon as any scrollable ancestor scrolls.
+ * Inside this scrolling drawer that makes the dropdown vanish when the user
+ * scrolls the settings. Together with appendTo="self" (the overlay lives
+ * inside the scrolled content and moves along with its field), dropping that
+ * scroll-to-close listener keeps the dropdown open and attached to its field.
+ */
+const keepOpenOnScroll = (instance: unknown) => {
+  if (instance) {
+    ;(instance as { bindScrollListener: () => void }).bindScrollListener = () => {}
+  }
+}
+
 const isVisible = computed({
   get: () => props.visible,
   set: (value) => emit('update:visible', value)
@@ -333,6 +355,10 @@ const handleSoundChange = (newSound: string) => {
 
 .settings-drawer .p-drawer-content {
   padding: 0;
+  /* Don't let wheel/touch scrolling chain to the page behind the drawer:
+     dropdown overlays are attached to <body> and would drift away from
+     their field when the page scrolls under the fixed drawer. */
+  overscroll-behavior: contain;
 }
 </style>
 
